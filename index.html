@@ -1,0 +1,308 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>For Almira 🌸</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{background:#080e2e}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<script>
+const canvas=document.getElementById("scene");
+const ctx=canvas.getContext("2d");
+
+let W,H,DPR,time=0,last=0;
+let stars=[],fallen=[];
+const TOTAL=10;
+let attached=Array(TOTAL).fill(true);
+let message="LOVES ME";
+
+function resize(){
+  DPR=Math.min(devicePixelRatio||1,2);
+  W=innerWidth; H=innerHeight;
+  canvas.width=W*DPR;
+  canvas.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+
+  stars=Array.from({length:100},()=>({
+    x:Math.random()*W,
+    y:Math.random()*H*.65,
+    r:Math.random()*2+0.5,
+    p:Math.random()*6.28
+  }));
+}
+addEventListener("resize",resize);
+resize();
+
+function write(txt,x,y,size,color){
+  ctx.save();
+  ctx.textAlign="center";
+  ctx.font=`${size}px monospace`;
+  ctx.fillStyle=color;
+  ctx.shadowColor=color;
+  ctx.shadowBlur=15;
+  ctx.fillText(txt,x,y);
+  ctx.restore();
+}
+
+function background(){
+  let g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#080e32");
+  g.addColorStop(.6,"#18366a");
+  g.addColorStop(1,"#071c2b");
+
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,W,H);
+
+  stars.forEach(s=>{
+    ctx.globalAlpha=.4+.6*Math.sin(time*2+s.p)**2;
+    ctx.fillStyle="white";
+    ctx.fillRect(s.x,s.y,s.r,s.r);
+  });
+  ctx.globalAlpha=1;
+
+  // Moon
+  ctx.save();
+  ctx.shadowColor="#b9dcff";
+  ctx.shadowBlur=25;
+  ctx.fillStyle="#edf3ff";
+  ctx.beginPath();
+  ctx.arc(W*.82,H*.2,25,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  // Hills
+  ctx.fillStyle="#102b4d";
+  ctx.beginPath();
+  ctx.ellipse(W*.3,H*.84,W*.7,H*.15,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#174436";
+  ctx.beginPath();
+  ctx.ellipse(W*.8,H*.87,W*.7,H*.13,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#12392e";
+  ctx.fillRect(0,H*.89,W,H*.11);
+
+  for(let x=0;x<W;x+=12){
+    ctx.strokeStyle="#36734a";
+    ctx.beginPath();
+    ctx.moveTo(x,H*.92);
+    ctx.lineTo(x-3,H*.89);
+    ctx.stroke();
+  }
+}
+
+function flowerPos(){
+  return {
+    x:W/2,
+    y:H*.51,
+    scale:Math.min(W/390,H/780,1.1)
+  };
+}
+
+function drawFlower(){
+  const {x,y,scale}=flowerPos();
+
+  // Stem
+  ctx.strokeStyle="#36a65c";
+  ctx.lineWidth=7*scale;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.quadraticCurveTo(x-10,y+120,x,H*.89);
+  ctx.stroke();
+
+  // Leaves
+  ctx.fillStyle="#278c50";
+
+  ctx.beginPath();
+  ctx.ellipse(x-28,y+110,30*scale,11*scale,-.5,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(x+28,y+155,30*scale,11*scale,.5,0,Math.PI*2);
+  ctx.fill();
+
+  // Petals
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(Math.sin(time)*.035);
+
+  for(let i=0;i<TOTAL;i++){
+    if(!attached[i])continue;
+
+    ctx.save();
+    ctx.rotate(i*Math.PI*2/TOTAL);
+    ctx.translate(0,-48*scale);
+
+    ctx.fillStyle="#fffdf5";
+    ctx.shadowColor="#fff5e5";
+    ctx.shadowBlur=10;
+
+    ctx.beginPath();
+    ctx.ellipse(0,-19*scale,12*scale,25*scale,0,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Flower center
+  ctx.shadowBlur=0;
+  ctx.fillStyle="#d58a27";
+  ctx.beginPath();
+  ctx.arc(0,0,19*scale,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#ffc84f";
+  ctx.beginPath();
+  ctx.arc(0,0,15*scale,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function updateMessage(type){
+  const remaining=attached.filter(Boolean).length;
+
+  if(remaining===0){
+    message="LOVES ME";
+  }else if(type==="pluck"){
+    message="LOVES ME NOT";
+  }else{
+    message="LOVES ME";
+  }
+}
+
+function createFallen(i){
+  const {x,y,scale}=flowerPos();
+  const a=i*Math.PI*2/TOTAL-Math.PI/2;
+
+  fallen.push({
+    x:x+Math.cos(a)*48*scale,
+    y:y+Math.sin(a)*48*scale,
+    vx:(Math.random()-.5)*45,
+    vy:35+Math.random()*35,
+    rot:Math.random()*6,
+    spin:(Math.random()-.5)*3,
+    size:7*scale,
+    life:0
+  });
+}
+
+function drawFallen(dt){
+  fallen.forEach(p=>{
+    p.life+=dt;
+    p.x+=p.vx*dt+Math.sin(time*2)*10*dt;
+    p.y+=p.vy*dt;
+    p.rot+=p.spin*dt;
+
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle="#fff8ee";
+    ctx.shadowColor="white";
+    ctx.shadowBlur=8;
+    ctx.beginPath();
+    ctx.ellipse(0,0,p.size,p.size*.55,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  fallen=fallen.filter(p=>p.y<H+30);
+}
+
+// Interaction: tap petals to pluck or restore
+canvas.addEventListener("pointerdown",e=>{
+  const rect=canvas.getBoundingClientRect();
+  const px=e.clientX-rect.left;
+  const py=e.clientY-rect.top;
+
+  const {x,y,scale}=flowerPos();
+  const dx=px-x;
+  const dy=py-y;
+  const dist=Math.hypot(dx,dy);
+
+  // Check attached petal
+  if(dist>25*scale && dist<105*scale){
+    const angle=(Math.atan2(dy,dx)+Math.PI/2+Math.PI*2)%(Math.PI*2);
+    const i=Math.round(angle/(Math.PI*2/TOTAL))%TOTAL;
+
+    if(attached[i]){
+      attached[i]=false;
+      createFallen(i);
+      updateMessage("pluck");
+      return;
+    }
+  }
+
+  // Check fallen petal
+  for(let i=fallen.length-1;i>=0;i--){
+    const p=fallen[i];
+
+    if(Math.hypot(px-p.x,py-p.y)<30){
+      const empty=attached.findIndex(v=>!v);
+
+      if(empty!==-1){
+        attached[empty]=true;
+        fallen.splice(i,1);
+        updateMessage("restore");
+      }
+      return;
+    }
+  }
+});
+
+function hearts(){
+  for(let i=0;i<4;i++){
+    let x=W/2+Math.sin(time+i*2)*65;
+    let y=H*.48-((time*24+i*75)%130);
+
+    ctx.globalAlpha=.5;
+    ctx.fillStyle="#ff8ab5";
+    ctx.font="16px serif";
+    ctx.fillText("♥",x,y);
+    ctx.globalAlpha=1;
+  }
+}
+
+function animate(ms){
+  const dt=Math.min((ms-last)/1000||0,.04);
+  last=ms;
+  time+=dt;
+
+  background();
+
+  write("A LITTLE GIFT FOR",W/2,H*.105,11,"#a9c9ee");
+  write("Almira loopy",W/2,H*.17,Math.min(42,W*.105),"#ffd3e4");
+  write("✦ made with Radityaa ✦",W/2,H*.21,12,"#b9d6f5");
+
+  write(message,W/2,H*.31,
+    Math.min(24,W*.065),
+    message==="LOVES ME"?"#ffb5d0":"#b7ddff");
+
+  drawFlower();
+  drawFallen(dt);
+  hearts();
+
+  write("✿",W*.16,H*.77,18,"#f8d5e5");
+  write("✿",W*.84,H*.8,18,"#f8d5e5");
+
+  write("TAP THE PETALS",W/2,H*.93,12,"#d5e5f5");
+  write("This is for you, AlmiraaLoopy",W/2,H*.965,11,"#b7cce0");
+
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
